@@ -1,9 +1,6 @@
-import type {
-  DragEvent as ReactDragEvent,
-  PointerEvent as ReactPointerEvent,
-  SyntheticEvent,
-} from "react";
+import { useEffect, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from "react";
 import { hasFileDrag, isMediaDrag, readMediaDragId } from "../audio/dragMime";
+import { subscribeMediaPointerDrag } from "../audio/mediaPlacement";
 import type { Clip, MediaItem, Track, TrackPatch } from "../types";
 import { ClipView } from "./ClipView";
 
@@ -13,9 +10,11 @@ type TrackLaneProps = {
   mediaById: Map<string, MediaItem>;
   selected: boolean;
   selectedClipId: string | null;
+  selectedMediaId: string | null;
   dimmed: boolean;
   projectLengthMs: number;
   tool: "select" | "razor";
+  recording: boolean;
   onSelect: () => void;
   onClearClipSelection: () => void;
   onChange: (patch: TrackPatch) => void;
@@ -26,6 +25,7 @@ type TrackLaneProps = {
   onGainChange: (clipId: string, gainDb: number) => void;
   onDropMedia: (mediaId: string, startMs: number) => void;
   onDropFiles: (files: File[], startMs: number) => void;
+  onPlaceSelectedMedia: (startMs: number) => void;
 };
 
 function formatGainDb(db: number): string {
@@ -57,9 +57,11 @@ export function TrackLane({
   mediaById,
   selected,
   selectedClipId,
+  selectedMediaId,
   dimmed,
   projectLengthMs,
   tool,
+  recording,
   onSelect,
   onClearClipSelection,
   onChange,
@@ -70,7 +72,12 @@ export function TrackLane({
   onGainChange,
   onDropMedia,
   onDropFiles,
+  onPlaceSelectedMedia,
 }: TrackLaneProps) {
+  const [mediaDragging, setMediaDragging] = useState(false);
+
+  useEffect(() => subscribeMediaPointerDrag((drag) => setMediaDragging(Boolean(drag))), []);
+
   const stop = (event: SyntheticEvent) => {
     event.stopPropagation();
   };
@@ -101,13 +108,26 @@ export function TrackLane({
   const onCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest(".clip")) return;
     onSelect();
+
+    // Click-to-place: selected bin item + empty canvas click.
+    if (selectedMediaId && event.detail >= 1 && !event.shiftKey) {
+      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      const ratio = Math.max(
+        0,
+        Math.min(1, (event.clientX - rect.left) / rect.width),
+      );
+      onPlaceSelectedMedia(ratio * projectLengthMs);
+      return;
+    }
+
     onClearClipSelection();
   };
 
   return (
     <div
-      className={`track-lane${selected ? " track-lane--selected" : ""}${dimmed ? " track-lane--dimmed" : ""}${track.muted ? " track-lane--muted" : ""}`}
+      className={`track-lane${selected ? " track-lane--selected" : ""}${dimmed ? " track-lane--dimmed" : ""}${track.muted ? " track-lane--muted" : ""}${track.recordArmed ? " track-lane--armed" : ""}${recording && track.recordArmed ? " track-lane--recording" : ""}`}
       style={{ ["--track-color" as string]: track.color }}
+      data-track-id={track.id}
       role="listitem"
       aria-label={`${track.name}, ${track.channelMode}`}
       aria-selected={selected}
@@ -158,7 +178,7 @@ export function TrackLane({
             type="button"
             className={`track-lane__btn track-lane__btn--rec${track.recordArmed ? " is-active" : ""}`}
             aria-pressed={track.recordArmed}
-            title="Record arm (stub)"
+            title="Record arm — then press Rec in transport"
             onClick={(event) => {
               stop(event);
               onChange({ recordArmed: !track.recordArmed });
@@ -207,7 +227,7 @@ export function TrackLane({
       </div>
 
       <div
-        className="track-lane__canvas"
+        className={`track-lane__canvas${mediaDragging || selectedMediaId ? " track-lane__canvas--drop-target" : ""}`}
         onDragOver={onDragOver}
         onDrop={onDrop}
         onPointerDown={onCanvasPointerDown}
@@ -215,7 +235,9 @@ export function TrackLane({
         <div className="track-lane__grid" aria-hidden="true" />
         {clips.length === 0 ? (
           <div className="track-lane__empty">
-            Drop audio files or bin clips here
+            {selectedMediaId
+              ? "Click here to place selected media"
+              : "Drag from Media, click to place, or drop files"}
           </div>
         ) : (
           clips.map((clip) => (

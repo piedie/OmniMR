@@ -1,29 +1,60 @@
-import { useRef, type DragEvent as ReactDragEvent } from "react";
-import { setMediaDragData } from "../audio/dragMime";
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  hitTestTrackCanvas,
+  setMediaPointerDrag,
+} from "../audio/mediaPlacement";
 import type { MediaItem } from "../types";
 
 type MediaBinProps = {
   items: MediaItem[];
   selectedMediaId: string | null;
   importing: boolean;
+  projectLengthMs: number;
+  canPlace: boolean;
   onImportFiles: (files: FileList | File[]) => void;
   onImportClick: () => void;
   onSelectMedia: (id: string) => void;
+  onPlaceMedia: (mediaId: string, trackId: string, startMs: number) => void;
+  onPlaceAtPlayhead: (mediaId: string) => void;
 };
 
 export function MediaBin({
   items,
   selectedMediaId,
   importing,
+  projectLengthMs,
+  canPlace,
   onImportFiles,
   onImportClick,
   onSelectMedia,
+  onPlaceMedia,
+  onPlaceAtPlayhead,
 }: MediaBinProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const ghostRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    mediaId: string;
+    name: string;
+    originX: number;
+    originY: number;
+    dragging: boolean;
+  } | null>(null);
+  const [placeHint, setPlaceHint] = useState(false);
   const isEmpty = items.length === 0;
 
+  useEffect(() => {
+    setPlaceHint(Boolean(selectedMediaId));
+  }, [selectedMediaId]);
+
+  useEffect(() => {
+    return () => {
+      setMediaPointerDrag(null);
+      ghostRef.current?.remove();
+      ghostRef.current = null;
+    };
+  }, []);
+
   const onFiles = (files: FileList | null) => {
-    // Copy immediately — clearing the input empties a live FileList.
     if (files && files.length > 0) onImportFiles(Array.from(files));
   };
 
@@ -38,6 +69,67 @@ export function MediaBin({
     event.stopPropagation();
     if (event.dataTransfer.files?.length) {
       onImportFiles(Array.from(event.dataTransfer.files));
+    }
+  };
+
+  const ensureGhost = (name: string) => {
+    if (ghostRef.current) return ghostRef.current;
+    const ghost = document.createElement("div");
+    ghost.className = "media-drag-ghost";
+    ghost.textContent = name;
+    document.body.appendChild(ghost);
+    ghostRef.current = ghost;
+    return ghost;
+  };
+
+  const clearGhost = () => {
+    ghostRef.current?.remove();
+    ghostRef.current = null;
+  };
+
+  const onItemPointerDown =
+    (item: MediaItem) => (event: ReactPointerEvent<HTMLLIElement>) => {
+      if (event.button !== 0) return;
+      onSelectMedia(item.id);
+      dragRef.current = {
+        mediaId: item.id,
+        name: item.name,
+        originX: event.clientX,
+        originY: event.clientY,
+        dragging: false,
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    };
+
+  const onItemPointerMove = (event: ReactPointerEvent<HTMLLIElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.originX;
+    const dy = event.clientY - drag.originY;
+    if (!drag.dragging && dx * dx + dy * dy > 36) {
+      drag.dragging = true;
+      setMediaPointerDrag({ mediaId: drag.mediaId, name: drag.name });
+      ensureGhost(drag.name);
+    }
+    if (drag.dragging && ghostRef.current) {
+      ghostRef.current.style.transform = `translate(${event.clientX + 12}px, ${event.clientY + 12}px)`;
+    }
+  };
+
+  const finishPointerDrag = (event: ReactPointerEvent<HTMLLIElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    clearGhost();
+    setMediaPointerDrag(null);
+    if (!drag?.dragging) return;
+
+    const hit = hitTestTrackCanvas(
+      event.clientX,
+      event.clientY,
+      projectLengthMs,
+    );
+    if (hit) {
+      onPlaceMedia(drag.mediaId, hit.trackId, hit.startMs);
     }
   };
 
@@ -72,6 +164,17 @@ export function MediaBin({
         >
           Files
         </button>
+        <button
+          type="button"
+          className="media-bin__action media-bin__action--place"
+          disabled={!canPlace || !selectedMediaId}
+          title="Place selected media at the playhead on the selected track"
+          onClick={() => {
+            if (selectedMediaId) onPlaceAtPlayhead(selectedMediaId);
+          }}
+        >
+          Place
+        </button>
         <input
           ref={inputRef}
           type="file"
@@ -91,11 +194,16 @@ export function MediaBin({
             <li
               key={item.id}
               className={`media-bin__item${selectedMediaId === item.id ? " media-bin__item--selected" : ""}`}
-              title={`${item.name} — drag onto a track`}
-              draggable
-              onDragStart={(event) => {
-                setMediaDragData(event.dataTransfer, item.id);
+              title={`${item.name} — drag to a track, double-click, or Place`}
+              onPointerDown={onItemPointerDown(item)}
+              onPointerMove={onItemPointerMove}
+              onPointerUp={finishPointerDrag}
+              onPointerCancel={() => {
+                dragRef.current = null;
+                clearGhost();
+                setMediaPointerDrag(null);
               }}
+              onDoubleClick={() => onPlaceAtPlayhead(item.id)}
               onClick={() => onSelectMedia(item.id)}
             >
               <span className="media-bin__item-icon" aria-hidden="true">
@@ -119,17 +227,17 @@ export function MediaBin({
 
       <div className="media-bin__empty" role="status">
         <p className="media-bin__empty-title">
-          {isEmpty ? "No media yet" : "Drop / import more"}
+          {isEmpty ? "No media yet" : placeHint ? "Ready to place" : "Drop / import more"}
         </p>
         <p className="media-bin__empty-copy">
           {isEmpty
-            ? "Import or drop WAV, AIFF, MP3, or M4A, then drag onto a track — or drop files straight onto a lane."
-            : "Drop more files here, or drag clips from the list onto the timeline."}
+            ? "Import audio, then drag onto a lane, double-click, or press Place."
+            : "Drag onto a track lane (pointer drag), double-click, or Place at playhead. Finder drops on lanes also work."}
         </p>
       </div>
 
       <p className="media-bin__footnote">
-        Formats: WAV / AIFF / MP3 / M4A. Drop files on the bin or any track.
+        Tip: on Mac, use drag / double-click / Place — not only HTML5 DnD.
       </p>
     </aside>
   );

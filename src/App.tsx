@@ -9,6 +9,7 @@ import {
 import { importAudioFiles } from "./audio/importAudio";
 import { getMixer } from "./audio/mixer";
 import { pickAudioFilesNative } from "./audio/pickFiles";
+import { MicRecorder } from "./audio/recorder";
 import { EditToolbar } from "./components/EditToolbar";
 import { EffectsPanel } from "./components/EffectsPanel";
 import { MediaBin } from "./components/MediaBin";
@@ -106,13 +107,19 @@ export default function App() {
   const [vuLeft, setVuLeft] = useState(0.05);
   const [vuRight, setVuRight] = useState(0.04);
   const [horizontalZoom, setHorizontalZoom] = useState(1);
+  const [recording, setRecording] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const clipsRef = useRef(clips);
   const tracksRef = useRef(tracks);
   const mediaItemsRef = useRef(mediaItems);
+  const currentMsRef = useRef(currentMs);
+  const recorderRef = useRef<MicRecorder | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
   clipsRef.current = clips;
   tracksRef.current = tracks;
   mediaItemsRef.current = mediaItems;
+  currentMsRef.current = currentMs;
 
   const projectLengthMs = useMemo(
     () => computeProjectLengthMs(clips),
@@ -131,11 +138,13 @@ export default function App() {
     getMixer().syncTracks(tracks);
   }, [tracks, transport]);
 
-  // Transport clock + VU from real analyser.
+  // Transport clock + VU from real analyser (skip while mic-recording).
   useEffect(() => {
-    if (transport !== "playing") {
-      setVuLeft(0.04);
-      setVuRight(0.03);
+    if (transport !== "playing" || recording) {
+      if (!recording) {
+        setVuLeft(0.04);
+        setVuRight(0.03);
+      }
       return;
     }
 
@@ -156,7 +165,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [transport, projectLengthMs]);
+  }, [transport, projectLengthMs, recording]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -205,47 +214,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport, selectedClipId, clipboard, currentMs, selectedTrackId, clips]);
 
-  const handleImport = async (
-    files: FileList | File[],
-  ): Promise<MediaItem[]> => {
-    setImporting(true);
-    setImportError(null);
-    try {
-      const mixer = getMixer();
-      await mixer.ensureRunning();
-      const { imported, errors } = await importAudioFiles(files, mixer.context);
-      if (imported.length > 0) {
-        setMediaItems((prev) => [...prev, ...imported]);
-        mediaItemsRef.current = [...mediaItemsRef.current, ...imported];
-        setSelectedMediaId(imported[imported.length - 1]!.id);
-      }
-      if (errors.length > 0) {
-        setImportError(errors.join("; "));
-      }
-      return imported;
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : String(err));
-      return [];
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const handleImportClick = async () => {
-    const native = await pickAudioFilesNative();
-    if (native === null) {
-      // Browser / plugins unavailable — MediaBin "Files" uses the HTML input.
-      const input = document.querySelector(
-        '.media-bin input[type="file"]',
-      ) as HTMLInputElement | null;
-      input?.click();
-      return;
-    }
-    if (native.length > 0) {
-      await handleImport(native);
-    }
-  };
-
   const placeMediaItem = (
     trackId: string,
     media: MediaItem,
@@ -272,11 +240,65 @@ export default function App() {
     const media = mediaItemsRef.current.find((m) => m.id === mediaId);
     if (!media) {
       setImportError(
-        "Could not place clip — media id missing. Try Import again, then drag from the bin.",
+        "Could not place clip — media id missing. Try Import again, then Place / double-click.",
       );
       return;
     }
     placeMediaItem(trackId, media, startMs);
+    setStatusMessage(null);
+  };
+
+  const placeAtPlayhead = (mediaId: string) => {
+    placeMedia(selectedTrackId, mediaId, currentMsRef.current);
+  };
+
+  const handleImport = async (
+    files: FileList | File[],
+    opts?: { autoPlace?: boolean },
+  ): Promise<MediaItem[]> => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const mixer = getMixer();
+      await mixer.ensureRunning();
+      const { imported, errors } = await importAudioFiles(files, mixer.context);
+      if (imported.length > 0) {
+        setMediaItems((prev) => [...prev, ...imported]);
+        mediaItemsRef.current = [...mediaItemsRef.current, ...imported];
+        const last = imported[imported.length - 1]!;
+        setSelectedMediaId(last.id);
+        // Auto-place so Mac users can play/edit even if drag fails.
+        if (opts?.autoPlace !== false) {
+          placeMediaItem(selectedTrackId, last, currentMsRef.current);
+          setStatusMessage(
+            `Placed “${last.name}” on ${tracksRef.current.find((t) => t.id === selectedTrackId)?.name ?? "track"} at playhead. Drag the clip to move; use Place / double-click for more.`,
+          );
+        }
+      }
+      if (errors.length > 0) {
+        setImportError(errors.join("; "));
+      }
+      return imported;
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : String(err));
+      return [];
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleImportClick = async () => {
+    const native = await pickAudioFilesNative();
+    if (native === null) {
+      const input = document.querySelector(
+        '.media-bin input[type="file"]',
+      ) as HTMLInputElement | null;
+      input?.click();
+      return;
+    }
+    if (native.length > 0) {
+      await handleImport(native);
+    }
   };
 
   const handleDropFiles = async (
@@ -284,7 +306,7 @@ export default function App() {
     files: File[],
     startMs: number,
   ) => {
-    const imported = await handleImport(files);
+    const imported = await handleImport(files, { autoPlace: false });
     let offset = 0;
     for (const item of imported) {
       placeMediaItem(trackId, item, startMs + offset);
@@ -292,11 +314,90 @@ export default function App() {
     }
   };
 
+  const stopRecordingInternal = async () => {
+    const recorder = recorderRef.current;
+    if (!recorder?.isRecording) {
+      setRecording(false);
+      return;
+    }
+    if (recordTimerRef.current != null) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    try {
+      const result = await recorder.stop();
+      setMediaItems((prev) => [...prev, result.item]);
+      mediaItemsRef.current = [...mediaItemsRef.current, result.item];
+      setSelectedMediaId(result.item.id);
+
+      const armed = tracksRef.current.filter((t) => t.recordArmed);
+      const targets = armed.length > 0 ? armed : tracksRef.current.slice(0, 1);
+      for (const track of targets) {
+        placeMediaItem(track.id, result.item, result.startedAtMs);
+      }
+      setStatusMessage(
+        `Recorded ${result.item.durationLabel} onto ${targets.map((t) => t.name).join(", ")}.`,
+      );
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRecording(false);
+      setTransport("paused");
+    }
+  };
+
+  const handleToggleRecord = async () => {
+    if (recording) {
+      await stopRecordingInternal();
+      return;
+    }
+
+    const armed = tracksRef.current.filter((t) => t.recordArmed);
+    if (armed.length === 0) {
+      setImportError("Arm a track with R before recording.");
+      return;
+    }
+
+    try {
+      if (transport === "playing") {
+        getMixer().stop();
+      }
+      const mixer = getMixer();
+      await mixer.ensureRunning();
+      const recorder = recorderRef.current ?? new MicRecorder(mixer.context);
+      recorderRef.current = recorder;
+      const startMs = currentMsRef.current;
+      await recorder.start(startMs);
+      setRecording(true);
+      setTransport("playing");
+      setStatusMessage(
+        `Recording onto ${armed.map((t) => t.name).join(", ")}… press Rec again to stop.`,
+      );
+      const startedAt = performance.now();
+      recordTimerRef.current = window.setInterval(() => {
+        setCurrentMs(startMs + (performance.now() - startedAt));
+      }, 50);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setImportError(
+        `Microphone failed: ${message}. Allow mic access for OmniMR on macOS.`,
+      );
+      setRecording(false);
+    }
+  };
+
   const handlePlay = async () => {
+    if (clipsRef.current.length === 0) {
+      setStatusMessage(
+        "Nothing to play yet — Import places a clip automatically, or select media and press Place / double-click / drag onto a lane.",
+      );
+      return;
+    }
     const mixer = getMixer();
     await mixer.ensureRunning();
     mixer.play(clipsRef.current, tracksRef.current, currentMs);
     setTransport("playing");
+    setStatusMessage(null);
   };
 
   const handlePause = async () => {
@@ -306,6 +407,14 @@ export default function App() {
   };
 
   const handleStop = () => {
+    if (recording) {
+      void stopRecordingInternal().then(() => {
+        getMixer().stop();
+        setTransport("stopped");
+        setCurrentMs(0);
+      });
+      return;
+    }
     getMixer().stop();
     setTransport("stopped");
     setCurrentMs(0);
@@ -424,6 +533,7 @@ export default function App() {
     tracks.find((track) => track.id === selectedTrackId) ?? null;
   const toolMode: "select" | "razor" =
     activeTool === "razor" ? "razor" : "select";
+  const canRecord = tracks.some((t) => t.recordArmed);
 
   return (
     <div className="app-shell">
@@ -445,6 +555,8 @@ export default function App() {
           currentMs={currentMs}
           horizontalZoom={horizontalZoom}
           projectLengthMs={projectLengthMs}
+          recording={recording}
+          canRecord={canRecord}
           onPlay={() => {
             void handlePlay();
           }}
@@ -453,6 +565,9 @@ export default function App() {
           }}
           onStop={handleStop}
           onToStart={handleToStart}
+          onToggleRecord={() => {
+            void handleToggleRecord();
+          }}
           onHorizontalZoomChange={setHorizontalZoom}
         />
       </header>
@@ -466,11 +581,22 @@ export default function App() {
         </div>
       ) : null}
 
+      {statusMessage ? (
+        <div className="app-banner app-banner--info" role="status">
+          {statusMessage}
+          <button type="button" onClick={() => setStatusMessage(null)}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <main className="app-main">
         <MediaBin
           items={mediaItems}
           selectedMediaId={selectedMediaId}
           importing={importing}
+          projectLengthMs={projectLengthMs}
+          canPlace={Boolean(selectedTrackId)}
           onImportFiles={(files) => {
             void handleImport(files);
           }}
@@ -478,6 +604,10 @@ export default function App() {
             void handleImportClick();
           }}
           onSelectMedia={setSelectedMediaId}
+          onPlaceMedia={(mediaId, trackId, startMs) => {
+            placeMedia(trackId, mediaId, startMs);
+          }}
+          onPlaceAtPlayhead={placeAtPlayhead}
         />
         <Timeline
           tracks={tracks}
@@ -485,10 +615,12 @@ export default function App() {
           mediaItems={mediaItems}
           selectedTrackId={selectedTrackId}
           selectedClipId={selectedClipId}
+          selectedMediaId={selectedMediaId}
           playheadMs={currentMs}
           projectLengthMs={projectLengthMs}
           horizontalZoom={horizontalZoom}
           tool={toolMode}
+          recording={recording}
           onSelectTrack={(id) => {
             setSelectedTrackId(id);
           }}
@@ -512,17 +644,21 @@ export default function App() {
           onDropFiles={(trackId, files, startMs) => {
             void handleDropFiles(trackId, files, startMs);
           }}
+          onPlaceSelectedMedia={(trackId, startMs) => {
+            if (selectedMediaId) placeMedia(trackId, selectedMediaId, startMs);
+          }}
           onAddTrack={handleAddTrack}
           onSeek={handleSeek}
           onHorizontalZoomChange={setHorizontalZoom}
         />
         <aside className="right-rail" aria-label="Effects and meters">
           <EffectsPanel track={selectedTrack} />
-          <div className="stub-panel" aria-label="Markers and punch-in">
-            <h2 className="stub-panel__title">Markers / Punch</h2>
+          <div className="stub-panel" aria-label="Markers and recording">
+            <h2 className="stub-panel__title">Markers / Record</h2>
             <p className="stub-panel__copy">
-              Stub: markers ({markers.length}) and punch-in recording are not
-              wired yet. Record-arm toggles UI only.
+              Markers still stubbed ({markers.length}). Recording: arm track(s)
+              with <strong>R</strong>, then press <strong>Rec</strong> in
+              transport. Stop with Rec or Stop — clip lands at punch-in.
             </p>
           </div>
           <VuMeter left={vuLeft} right={vuRight} label="Master" />

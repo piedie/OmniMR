@@ -8,11 +8,13 @@ type TimelineProps = {
   mediaItems: MediaItem[];
   selectedTrackId: string | null;
   selectedClipId: string | null;
+  selectedMediaId: string | null;
   playheadMs: number;
   projectLengthMs: number;
   /** 1 = fit project in view; higher zooms in horizontally. */
   horizontalZoom: number;
   tool: "select" | "razor";
+  recording: boolean;
   onSelectTrack: (id: string) => void;
   onClearClipSelection: () => void;
   onTrackChange: (id: string, patch: TrackPatch) => void;
@@ -23,6 +25,7 @@ type TimelineProps = {
   onGainChange: (clipId: string, gainDb: number) => void;
   onDropMedia: (trackId: string, mediaId: string, startMs: number) => void;
   onDropFiles: (trackId: string, files: File[], startMs: number) => void;
+  onPlaceSelectedMedia: (trackId: string, startMs: number) => void;
   onAddTrack: () => void;
   onSeek: (ms: number) => void;
   onHorizontalZoomChange: (zoom: number) => void;
@@ -55,10 +58,12 @@ export function Timeline({
   mediaItems,
   selectedTrackId,
   selectedClipId,
+  selectedMediaId,
   playheadMs,
   projectLengthMs,
   horizontalZoom,
   tool,
+  recording,
   onSelectTrack,
   onClearClipSelection,
   onTrackChange,
@@ -69,6 +74,7 @@ export function Timeline({
   onGainChange,
   onDropMedia,
   onDropFiles,
+  onPlaceSelectedMedia,
   onAddTrack,
   onSeek,
   onHorizontalZoomChange,
@@ -213,31 +219,36 @@ export function Timeline({
               aria-hidden="true"
             />
             {tracks.map((track) => (
-              <TrackLane
-                key={track.id}
-                track={track}
-                clips={clips.filter((c) => c.trackId === track.id)}
-                mediaById={mediaById}
-                selected={track.id === selectedTrackId}
-                selectedClipId={selectedClipId}
-                dimmed={anySolo && !track.solo}
-                projectLengthMs={projectLengthMs}
-                tool={tool}
-                onSelect={() => onSelectTrack(track.id)}
-                onClearClipSelection={onClearClipSelection}
-                onChange={(patch) => onTrackChange(track.id, patch)}
-                onSelectClip={onSelectClip}
-                onMoveClip={onMoveClip}
-                onRazorClip={onRazorClip}
-                onFadeChange={onFadeChange}
-                onGainChange={onGainChange}
-                onDropMedia={(mediaId, startMs) =>
-                  onDropMedia(track.id, mediaId, startMs)
-                }
-                onDropFiles={(files, startMs) =>
-                  onDropFiles(track.id, files, startMs)
-                }
-              />
+            <TrackLane
+              key={track.id}
+              track={track}
+              clips={clips.filter((c) => c.trackId === track.id)}
+              mediaById={mediaById}
+              selected={track.id === selectedTrackId}
+              selectedClipId={selectedClipId}
+              selectedMediaId={selectedMediaId}
+              dimmed={anySolo && !track.solo}
+              projectLengthMs={projectLengthMs}
+              tool={tool}
+              recording={recording}
+              onSelect={() => onSelectTrack(track.id)}
+              onClearClipSelection={onClearClipSelection}
+              onChange={(patch) => onTrackChange(track.id, patch)}
+              onSelectClip={onSelectClip}
+              onMoveClip={onMoveClip}
+              onRazorClip={onRazorClip}
+              onFadeChange={onFadeChange}
+              onGainChange={onGainChange}
+              onDropMedia={(mediaId, startMs) =>
+                onDropMedia(track.id, mediaId, startMs)
+              }
+              onDropFiles={(files, startMs) =>
+                onDropFiles(track.id, files, startMs)
+              }
+              onPlaceSelectedMedia={(startMs) =>
+                onPlaceSelectedMedia(track.id, startMs)
+              }
+            />
             ))}
             {tracks.length < 6 ? (
               <button

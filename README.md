@@ -70,8 +70,9 @@ public/              Static assets (wordmark favicon)
 | Feature | Status |
 |---------|--------|
 | Import WAV/AIFF/MP3/M4A (host decoder) | Working (native dialog on Tauri; HTML fallback) |
-| Drag media → track, waveforms | Working (text/plain drag MIME for Mac/WKWebView) |
+| Place media → track, waveforms | Working (pointer-drag / Place / double-click / auto-place on Import; HTML5 DnD unreliable on Mac WKWebView) |
 | Drop files onto tracks / bin | Working |
+| Mic record onto armed track (R + Rec) | Working (basic punch-in) |
 | Cut / split / move / delete / copy / paste | Working |
 | Per-clip gain + fade handles | Working |
 | Overlap crossfade via fades | Working (both clips audible in overlap) |

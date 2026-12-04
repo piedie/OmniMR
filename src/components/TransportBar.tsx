@@ -8,10 +8,13 @@ type TransportBarProps = {
   currentMs: number;
   horizontalZoom: number;
   projectLengthMs: number;
+  recording: boolean;
+  canRecord: boolean;
   onPlay: () => void;
   onPause: () => void;
   onStop: () => void;
   onToStart: () => void;
+  onToggleRecord: () => void;
   onHorizontalZoomChange: (zoom: number) => void;
 };
 
@@ -23,10 +26,13 @@ export function TransportBar({
   currentMs,
   horizontalZoom,
   projectLengthMs,
+  recording,
+  canRecord,
   onPlay,
   onPause,
   onStop,
   onToStart,
+  onToggleRecord,
   onHorizontalZoomChange,
 }: TransportBarProps) {
   const isPlaying = state === "playing";
@@ -75,6 +81,7 @@ export function TransportBar({
             onClick={onPause}
             aria-label="Pause"
             title="Pause"
+            disabled={recording}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path fill="currentColor" d="M7 6h3.5v12H7V6zm6.5 0H17v12h-3.5V6z" />
@@ -87,16 +94,36 @@ export function TransportBar({
             onClick={onPlay}
             aria-label="Play"
             title="Play"
+            disabled={recording}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5z" />
             </svg>
           </button>
         )}
+        <button
+          type="button"
+          className={`transport__btn transport__btn--rec${recording ? " is-active" : ""}`}
+          onClick={onToggleRecord}
+          aria-label={recording ? "Stop recording" : "Record"}
+          title={
+            recording
+              ? "Stop recording"
+              : canRecord
+                ? "Record onto armed track(s)"
+                : "Arm a track with R first"
+          }
+          disabled={!recording && !canRecord}
+        >
+          <span className="transport__rec-dot" aria-hidden="true" />
+          Rec
+        </button>
       </div>
 
       <div className="transport__time" aria-live="polite">
-        <span className="transport__time-label">Position</span>
+        <span className="transport__time-label">
+          {recording ? "Recording" : "Position"}
+        </span>
         <span className="transport__time-value">{formatTimecode(currentMs)}</span>
       </div>
 
