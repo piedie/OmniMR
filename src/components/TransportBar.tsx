@@ -1,11 +1,8 @@
 import type { TransportState } from "../types";
-import { VuMeter } from "./VuMeter";
 
 type TransportBarProps = {
   state: TransportState;
   currentMs: number;
-  vuLeft: number;
-  vuRight: number;
   onPlay: () => void;
   onPause: () => void;
   onStop: () => void;
@@ -28,8 +25,6 @@ export function formatTimecode(ms: number): string {
 export function TransportBar({
   state,
   currentMs,
-  vuLeft,
-  vuRight,
   onPlay,
   onPause,
   onStop,
@@ -96,8 +91,6 @@ export function TransportBar({
         <span className="transport__time-label">Position</span>
         <span className="transport__time-value">{formatTimecode(currentMs)}</span>
       </div>
-
-      <VuMeter left={vuLeft} right={vuRight} label="Master" />
     </div>
   );
 }

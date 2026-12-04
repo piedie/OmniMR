@@ -4,6 +4,7 @@ import { EffectsPanel } from "./components/EffectsPanel";
 import { MediaBin } from "./components/MediaBin";
 import { Timeline } from "./components/Timeline";
 import { TransportBar } from "./components/TransportBar";
+import { VuMeter } from "./components/VuMeter";
 import { Wordmark } from "./components/Wordmark";
 import type { EditToolId, MediaItem, Track, TransportState } from "./types";
 import "./App.css";
@@ -86,10 +87,11 @@ export default function App() {
     }
 
     const id = window.setInterval(() => {
-      const pulse = 0.35 + Math.random() * 0.45;
-      setVuLeft(Math.min(0.98, pulse + (Math.random() - 0.5) * 0.12));
-      setVuRight(Math.min(0.98, pulse + (Math.random() - 0.5) * 0.16));
-    }, 80);
+      // Mock program levels ~−12…−3 dBFS with occasional hotter peaks.
+      const pulse = 0.28 + Math.random() * 0.5;
+      setVuLeft(Math.min(1, pulse + (Math.random() - 0.5) * 0.14));
+      setVuRight(Math.min(1, pulse + (Math.random() - 0.5) * 0.18));
+    }, 70);
 
     return () => window.clearInterval(id);
   }, [transport]);
@@ -105,8 +107,6 @@ export default function App() {
         <TransportBar
           state={transport}
           currentMs={currentMs}
-          vuLeft={vuLeft}
-          vuRight={vuRight}
           onPlay={() => setTransport("playing")}
           onPause={() => setTransport("paused")}
           onStop={() => {
@@ -128,7 +128,10 @@ export default function App() {
           playheadRatio={currentMs / PROJECT_LENGTH_MS}
           onSelectTrack={setSelectedTrackId}
         />
-        <EffectsPanel track={selectedTrack} />
+        <aside className="right-rail" aria-label="Effects and meters">
+          <EffectsPanel track={selectedTrack} />
+          <VuMeter left={vuLeft} right={vuRight} label="Master" />
+        </aside>
       </main>
     </div>
   );
