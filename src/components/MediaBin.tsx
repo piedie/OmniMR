@@ -1,11 +1,30 @@
+import { useRef } from "react";
 import type { MediaItem } from "../types";
 
 type MediaBinProps = {
   items: MediaItem[];
+  selectedMediaId: string | null;
+  importing: boolean;
+  onImportFiles: (files: FileList | File[]) => void;
+  onSelectMedia: (id: string) => void;
 };
 
-export function MediaBin({ items }: MediaBinProps) {
+export function MediaBin({
+  items,
+  selectedMediaId,
+  importing,
+  onImportFiles,
+  onSelectMedia,
+}: MediaBinProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const isEmpty = items.length === 0;
+
+  const openPicker = () => inputRef.current?.click();
+
+  const onFiles = (files: FileList | null) => {
+    // Copy immediately — clearing the input empties a live FileList.
+    if (files && files.length > 0) onImportFiles(Array.from(files));
+  };
 
   return (
     <aside className="media-bin" aria-label="Media browser">
@@ -15,18 +34,54 @@ export function MediaBin({ items }: MediaBinProps) {
       </header>
 
       <div className="media-bin__actions">
-        <button type="button" className="media-bin__action" disabled title="Coming soon">
-          Import
+        <button
+          type="button"
+          className="media-bin__action"
+          onClick={openPicker}
+          disabled={importing}
+          title="Import WAV / AIFF / MP3 / M4A"
+        >
+          {importing ? "Importing…" : "Import"}
         </button>
-        <button type="button" className="media-bin__action" disabled title="Coming soon">
-          Folder
+        <button
+          type="button"
+          className="media-bin__action"
+          onClick={openPicker}
+          disabled={importing}
+          title="Choose audio files"
+        >
+          Files
         </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="audio/*,.wav,.aiff,.aif,.mp3,.m4a,.aac,.ogg,.flac"
+          multiple
+          hidden
+          onChange={(event) => {
+            onFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
       </div>
 
       {!isEmpty ? (
         <ul className="media-bin__list" role="list">
           {items.map((item) => (
-            <li key={item.id} className="media-bin__item" title={item.name}>
+            <li
+              key={item.id}
+              className={`media-bin__item${selectedMediaId === item.id ? " media-bin__item--selected" : ""}`}
+              title={`${item.name} — drag onto a track`}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(
+                  "application/x-omnimr-media",
+                  item.id,
+                );
+                event.dataTransfer.effectAllowed = "copy";
+              }}
+              onClick={() => onSelectMedia(item.id)}
+            >
               <span className="media-bin__item-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16">
                   <path
@@ -46,19 +101,32 @@ export function MediaBin({ items }: MediaBinProps) {
         </ul>
       ) : null}
 
-      <div className="media-bin__empty" role="status">
+      <div
+        className="media-bin__empty"
+        role="status"
+        onDragOver={(event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          if (event.dataTransfer.files?.length) {
+            onImportFiles(Array.from(event.dataTransfer.files));
+          }
+        }}
+      >
         <p className="media-bin__empty-title">
           {isEmpty ? "No media yet" : "Drop / import more"}
         </p>
         <p className="media-bin__empty-copy">
           {isEmpty
-            ? "Imported audio will appear here for drag onto the timeline."
-            : "Future import target — files land in this bin before timeline placement."}
+            ? "Import WAV, AIFF, MP3, or M4A, then drag onto a track."
+            : "Drop more files here, or drag clips from the list onto the timeline."}
         </p>
       </div>
 
       <p className="media-bin__footnote">
-        Placeholder browser — import wiring comes later.
+        Formats: WAV / AIFF / MP3 / M4A (as the host decoder supports).
       </p>
     </aside>
   );

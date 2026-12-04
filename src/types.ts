@@ -20,8 +20,38 @@ export type MediaItem = {
   id: string;
   name: string;
   kind: "audio";
+  durationMs: number;
   durationLabel: string;
   channels: TrackChannelMode;
+  sampleRate: number;
+  /** Peak envelope for waveform drawing (0…1). */
+  peaks: number[];
+};
+
+/** A placed clip on the timeline. */
+export type Clip = {
+  id: string;
+  mediaId: string;
+  trackId: string;
+  name: string;
+  /** Timeline start position (ms). */
+  startMs: number;
+  /** Offset into the source media (ms). */
+  offsetMs: number;
+  /** Visible/playable duration on the timeline (ms). */
+  durationMs: number;
+  /** Per-clip gain in dB. */
+  gainDb: number;
+  /** Fade-in length (ms) from clip start. */
+  fadeInMs: number;
+  /** Fade-out length (ms) ending at clip end. */
+  fadeOutMs: number;
+};
+
+export type Marker = {
+  id: string;
+  name: string;
+  timeMs: number;
 };
 
 export type EditToolId =
@@ -35,4 +65,17 @@ export type EditToolId =
 
 export type TrackPatch = Partial<
   Pick<Track, "gainDb" | "pan" | "muted" | "solo" | "recordArmed">
+>;
+
+export type ClipPatch = Partial<
+  Pick<
+    Clip,
+    | "startMs"
+    | "offsetMs"
+    | "durationMs"
+    | "gainDb"
+    | "fadeInMs"
+    | "fadeOutMs"
+    | "trackId"
+  >
 >;

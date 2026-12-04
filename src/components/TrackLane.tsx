@@ -1,12 +1,29 @@
-import type { SyntheticEvent } from "react";
-import type { Track, TrackPatch } from "../types";
+import type {
+  DragEvent as ReactDragEvent,
+  PointerEvent as ReactPointerEvent,
+  SyntheticEvent,
+} from "react";
+import type { Clip, MediaItem, Track, TrackPatch } from "../types";
+import { ClipView } from "./ClipView";
 
 type TrackLaneProps = {
   track: Track;
+  clips: Clip[];
+  mediaById: Map<string, MediaItem>;
   selected: boolean;
+  selectedClipId: string | null;
   dimmed: boolean;
+  projectLengthMs: number;
+  tool: "select" | "razor";
   onSelect: () => void;
+  onClearClipSelection: () => void;
   onChange: (patch: TrackPatch) => void;
+  onSelectClip: (clipId: string) => void;
+  onMoveClip: (clipId: string, startMs: number) => void;
+  onRazorClip: (clipId: string, timeMs: number) => void;
+  onFadeChange: (clipId: string, edge: "in" | "out", fadeMs: number) => void;
+  onGainChange: (clipId: string, gainDb: number) => void;
+  onDropMedia: (mediaId: string, startMs: number) => void;
 };
 
 function formatGainDb(db: number): string {
@@ -24,25 +41,65 @@ function formatPan(pan: number): string {
 
 export function TrackLane({
   track,
+  clips,
+  mediaById,
   selected,
+  selectedClipId,
   dimmed,
+  projectLengthMs,
+  tool,
   onSelect,
+  onClearClipSelection,
   onChange,
+  onSelectClip,
+  onMoveClip,
+  onRazorClip,
+  onFadeChange,
+  onGainChange,
+  onDropMedia,
 }: TrackLaneProps) {
   const stop = (event: SyntheticEvent) => {
     event.stopPropagation();
+  };
+
+  const onDragOver = (event: ReactDragEvent) => {
+    if (event.dataTransfer.types.includes("application/x-omnimr-media")) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    }
+  };
+
+  const onDrop = (event: ReactDragEvent) => {
+    event.preventDefault();
+    const mediaId = event.dataTransfer.getData("application/x-omnimr-media");
+    if (!mediaId) return;
+    const canvas = event.currentTarget as HTMLElement;
+    const rect = canvas.getBoundingClientRect();
+    const ratio = Math.max(0, (event.clientX - rect.left) / rect.width);
+    onDropMedia(mediaId, ratio * projectLengthMs);
+  };
+
+  const onCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest(".clip")) return;
+    onSelect();
+    onClearClipSelection();
   };
 
   return (
     <div
       className={`track-lane${selected ? " track-lane--selected" : ""}${dimmed ? " track-lane--dimmed" : ""}${track.muted ? " track-lane--muted" : ""}`}
       style={{ ["--track-color" as string]: track.color }}
-      onClick={onSelect}
       role="listitem"
       aria-label={`${track.name}, ${track.channelMode}`}
       aria-selected={selected}
     >
-      <div className="track-lane__header" onClick={onSelect}>
+      <div
+        className="track-lane__header"
+        onClick={() => {
+          onSelect();
+          onClearClipSelection();
+        }}
+      >
         <div className="track-lane__top">
           <span className="track-lane__index" aria-hidden="true">
             {track.name.replace("Track ", "")}
@@ -82,7 +139,7 @@ export function TrackLane({
             type="button"
             className={`track-lane__btn track-lane__btn--rec${track.recordArmed ? " is-active" : ""}`}
             aria-pressed={track.recordArmed}
-            title="Record arm"
+            title="Record arm (stub)"
             onClick={(event) => {
               stop(event);
               onChange({ recordArmed: !track.recordArmed });
@@ -130,9 +187,34 @@ export function TrackLane({
         </label>
       </div>
 
-      <div className="track-lane__canvas">
+      <div
+        className="track-lane__canvas"
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+        onPointerDown={onCanvasPointerDown}
+      >
         <div className="track-lane__grid" aria-hidden="true" />
-        <div className="track-lane__empty">Empty lane — clips appear here after import</div>
+        {clips.length === 0 ? (
+          <div className="track-lane__empty">
+            Drop media here — or Import in the bin, then drag onto a lane
+          </div>
+        ) : (
+          clips.map((clip) => (
+            <ClipView
+              key={clip.id}
+              clip={clip}
+              media={mediaById.get(clip.mediaId)}
+              selected={clip.id === selectedClipId}
+              projectLengthMs={projectLengthMs}
+              tool={tool}
+              onSelect={onSelectClip}
+              onMove={onMoveClip}
+              onRazor={onRazorClip}
+              onFadeChange={onFadeChange}
+              onGainChange={onGainChange}
+            />
+          ))
+        )}
       </div>
     </div>
   );

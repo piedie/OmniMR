@@ -1,4 +1,7 @@
+import { formatTimecode } from "../audio/format";
 import type { TransportState } from "../types";
+
+export { formatTimecode };
 
 type TransportBarProps = {
   state: TransportState;
@@ -8,19 +11,6 @@ type TransportBarProps = {
   onStop: () => void;
   onToStart: () => void;
 };
-
-/** MM:SS.cc with hundredths of a second. */
-export function formatTimecode(ms: number): string {
-  const clamped = Math.max(0, ms);
-  const totalHundredths = Math.floor(clamped / 10);
-  const hundredths = totalHundredths % 100;
-  const totalSeconds = Math.floor(totalHundredths / 100);
-  const seconds = totalSeconds % 60;
-  const minutes = Math.floor(totalSeconds / 60) % 60;
-  const hours = Math.floor(totalSeconds / 3600);
-  const body = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
-  return hours > 0 ? `${String(hours).padStart(2, "0")}:${body}` : body;
-}
 
 export function TransportBar({
   state,
