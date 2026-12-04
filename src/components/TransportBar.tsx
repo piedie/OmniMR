@@ -1,0 +1,93 @@
+import type { TransportState } from "../types";
+
+type TransportBarProps = {
+  state: TransportState;
+  currentMs: number;
+  onPlay: () => void;
+  onPause: () => void;
+  onStop: () => void;
+  onToStart: () => void;
+};
+
+function formatTime(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const tenths = Math.floor((ms % 1000) / 100);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths}`;
+}
+
+export function TransportBar({
+  state,
+  currentMs,
+  onPlay,
+  onPause,
+  onStop,
+  onToStart,
+}: TransportBarProps) {
+  const isPlaying = state === "playing";
+
+  return (
+    <div className="transport" role="toolbar" aria-label="Transport">
+      <div className="transport__controls">
+        <button
+          type="button"
+          className="transport__btn"
+          onClick={onToStart}
+          aria-label="Go to start"
+          title="Go to start"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M6 6h2v12H6V6zm3.5 6 8.5 6V6l-8.5 6z"
+            />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="transport__btn"
+          onClick={onStop}
+          aria-label="Stop"
+          title="Stop"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
+          </svg>
+        </button>
+        {isPlaying ? (
+          <button
+            type="button"
+            className="transport__btn transport__btn--primary"
+            onClick={onPause}
+            aria-label="Pause"
+            title="Pause"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="currentColor" d="M7 6h3.5v12H7V6zm6.5 0H17v12h-3.5V6z" />
+            </svg>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="transport__btn transport__btn--primary"
+            onClick={onPlay}
+            aria-label="Play"
+            title="Play"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5z" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <div className="transport__time" aria-live="polite">
+        <span className="transport__time-label">Time</span>
+        <span className="transport__time-value">{formatTime(currentMs)}</span>
+      </div>
+
+      <div className="transport__hint">Scaffold — audio engine comes later</div>
+    </div>
+  );
+}
