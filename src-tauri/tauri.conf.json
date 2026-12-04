@@ -35,10 +35,7 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "10.15",
-      "infoPlist": {
-        "NSMicrophoneUsageDescription": "OmniMR needs the microphone to record audio onto timeline tracks."
-      }
+      "minimumSystemVersion": "10.15"
     }
   }
 }
