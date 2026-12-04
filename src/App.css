@@ -18,7 +18,7 @@
   --radius: 8px;
   --font-ui: "Figtree", "Segoe UI", sans-serif;
   --font-brand: "Outfit", "Figtree", sans-serif;
-  --gutter: 7.5rem;
+  --gutter: 13.25rem;
   color: var(--ink);
   font-family: var(--font-ui);
   font-synthesis: none;
@@ -657,9 +657,18 @@ button {
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr);
   gap: 0.28rem;
-  min-height: 4.35rem;
+  min-height: 6.6rem;
   cursor: pointer;
   border-radius: 4px;
+  transition: opacity 140ms ease;
+}
+
+.track-lane--dimmed {
+  opacity: 0.45;
+}
+
+.track-lane--muted .track-lane__canvas {
+  filter: grayscale(0.35);
 }
 
 .track-lane--selected .track-lane__header {
@@ -672,14 +681,21 @@ button {
 }
 
 .track-lane__header {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding: 0.4rem 0.4rem 0.45rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);
+  min-width: 0;
+}
+
+.track-lane__top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem;
+  align-items: center;
 }
 
 .track-lane__index {
@@ -714,23 +730,92 @@ button {
   letter-spacing: 0.06em;
 }
 
-.track-lane__buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+.track-lane__toggles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.2rem;
 }
 
-.track-lane__chip {
-  display: grid;
-  place-items: center;
-  width: 1.05rem;
-  height: 1.05rem;
+.track-lane__btn {
+  height: 1.35rem;
   border-radius: 3px;
   border: 1px solid var(--line-strong);
   background: var(--bg-deep);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+
+.track-lane__btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--ink);
+}
+
+.track-lane__btn--mute.is-active {
+  background: #f0b429;
+  border-color: #f0b429;
+  color: #1a1405;
+}
+
+.track-lane__btn--solo.is-active {
+  background: #3dcf7a;
+  border-color: #3dcf7a;
+  color: #07150d;
+}
+
+.track-lane__btn--rec.is-active {
+  background: #e44545;
+  border-color: #e44545;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(228, 69, 69, 0.35);
+}
+
+.track-lane__control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.track-lane__control-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--soft);
+}
+
+.track-lane__control-label strong {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.track-lane__fader,
+.track-lane__pan {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--track-color);
+  cursor: pointer;
+}
+
+.track-lane__pan-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.25rem;
+  align-items: center;
   font-size: 0.58rem;
   font-weight: 800;
+  color: var(--soft);
 }
 
 .track-lane__canvas {

@@ -6,14 +6,60 @@ import { Timeline } from "./components/Timeline";
 import { TransportBar } from "./components/TransportBar";
 import { VuMeter } from "./components/VuMeter";
 import { Wordmark } from "./components/Wordmark";
-import type { EditToolId, MediaItem, Track, TransportState } from "./types";
+import type {
+  EditToolId,
+  MediaItem,
+  Track,
+  TrackPatch,
+  TransportState,
+} from "./types";
 import "./App.css";
 
 const DEFAULT_TRACKS: Track[] = [
-  { id: "t1", name: "Track 1", color: "#E85D4C", channelMode: "mono" },
-  { id: "t2", name: "Track 2", color: "#2EBEA8", channelMode: "stereo" },
-  { id: "t3", name: "Track 3", color: "#E0A12B", channelMode: "mono" },
-  { id: "t4", name: "Track 4", color: "#4C8FDB", channelMode: "stereo" },
+  {
+    id: "t1",
+    name: "Track 1",
+    color: "#E85D4C",
+    channelMode: "mono",
+    gainDb: 0,
+    pan: 0,
+    muted: false,
+    solo: false,
+    recordArmed: false,
+  },
+  {
+    id: "t2",
+    name: "Track 2",
+    color: "#2EBEA8",
+    channelMode: "stereo",
+    gainDb: -2.5,
+    pan: -0.2,
+    muted: false,
+    solo: false,
+    recordArmed: false,
+  },
+  {
+    id: "t3",
+    name: "Track 3",
+    color: "#E0A12B",
+    channelMode: "mono",
+    gainDb: 1.5,
+    pan: 0.15,
+    muted: false,
+    solo: false,
+    recordArmed: false,
+  },
+  {
+    id: "t4",
+    name: "Track 4",
+    color: "#4C8FDB",
+    channelMode: "stereo",
+    gainDb: 0,
+    pan: 0,
+    muted: false,
+    solo: false,
+    recordArmed: false,
+  },
 ];
 
 /** Demo bin contents so the left pane shows real list chrome + empty-state copy nearby. */
@@ -45,8 +91,14 @@ const PLACEHOLDER_MEDIA: MediaItem[] = [
 const PROJECT_LENGTH_MS = 5 * 60 * 1000;
 
 export default function App() {
-  const [tracks] = useState<Track[]>(DEFAULT_TRACKS);
+  const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
   const [mediaItems] = useState<MediaItem[]>(PLACEHOLDER_MEDIA);
+
+  const updateTrack = (id: string, patch: TrackPatch) => {
+    setTracks((prev) =>
+      prev.map((track) => (track.id === id ? { ...track, ...patch } : track)),
+    );
+  };
   const [selectedTrackId, setSelectedTrackId] = useState<string>(
     DEFAULT_TRACKS[0].id,
   );
@@ -127,6 +179,7 @@ export default function App() {
           selectedTrackId={selectedTrackId}
           playheadRatio={currentMs / PROJECT_LENGTH_MS}
           onSelectTrack={setSelectedTrackId}
+          onTrackChange={updateTrack}
         />
         <aside className="right-rail" aria-label="Effects and meters">
           <EffectsPanel track={selectedTrack} />

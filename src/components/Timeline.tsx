@@ -1,4 +1,4 @@
-import type { Track } from "../types";
+import type { Track, TrackPatch } from "../types";
 import { TrackLane } from "./TrackLane";
 
 type TimelineProps = {
@@ -6,6 +6,7 @@ type TimelineProps = {
   selectedTrackId: string | null;
   playheadRatio: number;
   onSelectTrack: (id: string) => void;
+  onTrackChange: (id: string, patch: TrackPatch) => void;
 };
 
 const RULER_MARKS = [
@@ -27,8 +28,10 @@ export function Timeline({
   selectedTrackId,
   playheadRatio,
   onSelectTrack,
+  onTrackChange,
 }: TimelineProps) {
   const playheadPercent = Math.min(100, Math.max(0, playheadRatio * 100));
+  const anySolo = tracks.some((track) => track.solo);
 
   return (
     <section className="timeline" aria-label="Timeline">
@@ -54,7 +57,9 @@ export function Timeline({
         <div className="timeline__lanes" role="list">
           <div
             className="timeline__playhead"
-            style={{ left: `calc(7.5rem + (100% - 7.5rem) * ${playheadPercent / 100})` }}
+            style={{
+              left: `calc(var(--gutter) + (100% - var(--gutter)) * ${playheadPercent / 100})`,
+            }}
             aria-hidden="true"
           />
           {tracks.map((track) => (
@@ -62,7 +67,9 @@ export function Timeline({
               key={track.id}
               track={track}
               selected={track.id === selectedTrackId}
+              dimmed={anySolo && !track.solo}
               onSelect={() => onSelectTrack(track.id)}
+              onChange={(patch) => onTrackChange(track.id, patch)}
             />
           ))}
           {tracks.length < 6 ? (

@@ -5,6 +5,13 @@ export type Track = {
   name: string;
   color: string;
   channelMode: TrackChannelMode;
+  /** Track gain in dB (−60 … +12). */
+  gainDb: number;
+  /** Pan −1 (L) … 0 (C) … +1 (R). */
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  recordArmed: boolean;
 };
 
 export type TransportState = "stopped" | "playing" | "paused";
@@ -25,3 +32,7 @@ export type EditToolId =
   | "copy"
   | "paste"
   | "delete";
+
+export type TrackPatch = Partial<
+  Pick<Track, "gainDb" | "pan" | "muted" | "solo" | "recordArmed">
+>;
