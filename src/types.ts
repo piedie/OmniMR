@@ -8,3 +8,20 @@ export type Track = {
 };
 
 export type TransportState = "stopped" | "playing" | "paused";
+
+export type MediaItem = {
+  id: string;
+  name: string;
+  kind: "audio";
+  durationLabel: string;
+  channels: TrackChannelMode;
+};
+
+export type EditToolId =
+  | "select"
+  | "razor"
+  | "cut"
+  | "split"
+  | "copy"
+  | "paste"
+  | "delete";

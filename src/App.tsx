@@ -1,16 +1,43 @@
 import { useEffect, useState } from "react";
+import { EditToolbar } from "./components/EditToolbar";
 import { EffectsPanel } from "./components/EffectsPanel";
+import { MediaBin } from "./components/MediaBin";
 import { Timeline } from "./components/Timeline";
 import { TransportBar } from "./components/TransportBar";
 import { Wordmark } from "./components/Wordmark";
-import type { Track, TransportState } from "./types";
+import type { EditToolId, MediaItem, Track, TransportState } from "./types";
 import "./App.css";
 
 const DEFAULT_TRACKS: Track[] = [
-  { id: "t1", name: "Track 1", color: "#FF5A3D", channelMode: "mono" },
-  { id: "t2", name: "Track 2", color: "#2EB8A0", channelMode: "stereo" },
-  { id: "t3", name: "Track 3", color: "#F5A623", channelMode: "mono" },
-  { id: "t4", name: "Track 4", color: "#4A90E2", channelMode: "stereo" },
+  { id: "t1", name: "Track 1", color: "#E85D4C", channelMode: "mono" },
+  { id: "t2", name: "Track 2", color: "#2EBEA8", channelMode: "stereo" },
+  { id: "t3", name: "Track 3", color: "#E0A12B", channelMode: "mono" },
+  { id: "t4", name: "Track 4", color: "#4C8FDB", channelMode: "stereo" },
+];
+
+/** Demo bin contents so the left pane shows real list chrome + empty-state copy nearby. */
+const PLACEHOLDER_MEDIA: MediaItem[] = [
+  {
+    id: "m1",
+    name: "VO_intro_take2.wav",
+    kind: "audio",
+    durationLabel: "00:42.18",
+    channels: "mono",
+  },
+  {
+    id: "m2",
+    name: "bed_soft_keys.wav",
+    kind: "audio",
+    durationLabel: "02:15.00",
+    channels: "stereo",
+  },
+  {
+    id: "m3",
+    name: "ambience_street.m4a",
+    kind: "audio",
+    durationLabel: "01:03.44",
+    channels: "stereo",
+  },
 ];
 
 /** Visual-only project length for the playhead scaffold (~5 min). */
@@ -18,11 +45,15 @@ const PROJECT_LENGTH_MS = 5 * 60 * 1000;
 
 export default function App() {
   const [tracks] = useState<Track[]>(DEFAULT_TRACKS);
+  const [mediaItems] = useState<MediaItem[]>(PLACEHOLDER_MEDIA);
   const [selectedTrackId, setSelectedTrackId] = useState<string>(
     DEFAULT_TRACKS[0].id,
   );
   const [transport, setTransport] = useState<TransportState>("stopped");
   const [currentMs, setCurrentMs] = useState(0);
+  const [activeTool, setActiveTool] = useState<EditToolId>("select");
+  const [vuLeft, setVuLeft] = useState(0.08);
+  const [vuRight, setVuRight] = useState(0.06);
 
   useEffect(() => {
     if (transport !== "playing") return;
@@ -47,6 +78,22 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport]);
 
+  useEffect(() => {
+    if (transport !== "playing") {
+      setVuLeft(0.05);
+      setVuRight(0.04);
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      const pulse = 0.35 + Math.random() * 0.45;
+      setVuLeft(Math.min(0.98, pulse + (Math.random() - 0.5) * 0.12));
+      setVuRight(Math.min(0.98, pulse + (Math.random() - 0.5) * 0.16));
+    }, 80);
+
+    return () => window.clearInterval(id);
+  }, [transport]);
+
   const selectedTrack =
     tracks.find((track) => track.id === selectedTrackId) ?? null;
 
@@ -54,27 +101,27 @@ export default function App() {
     <div className="app-shell">
       <header className="app-chrome">
         <Wordmark />
-        <p className="app-chrome__tagline">
-          Multitrack montage for short radio reportages
-        </p>
+        <EditToolbar activeTool={activeTool} onSelectTool={setActiveTool} />
+        <TransportBar
+          state={transport}
+          currentMs={currentMs}
+          vuLeft={vuLeft}
+          vuRight={vuRight}
+          onPlay={() => setTransport("playing")}
+          onPause={() => setTransport("paused")}
+          onStop={() => {
+            setTransport("stopped");
+            setCurrentMs(0);
+          }}
+          onToStart={() => {
+            setCurrentMs(0);
+            if (transport === "playing") setTransport("paused");
+          }}
+        />
       </header>
 
-      <TransportBar
-        state={transport}
-        currentMs={currentMs}
-        onPlay={() => setTransport("playing")}
-        onPause={() => setTransport("paused")}
-        onStop={() => {
-          setTransport("stopped");
-          setCurrentMs(0);
-        }}
-        onToStart={() => {
-          setCurrentMs(0);
-          if (transport === "playing") setTransport("paused");
-        }}
-      />
-
       <main className="app-main">
+        <MediaBin items={mediaItems} />
         <Timeline
           tracks={tracks}
           selectedTrackId={selectedTrackId}

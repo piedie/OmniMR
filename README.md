@@ -2,7 +2,7 @@
 
 Lightweight multitrack montage editor for short radio reportages.
 
-This repository currently contains the **v1 desktop shell**: a Tauri 2 + Rust backend with a React/TypeScript frontend. The UI ships a bright 4-track timeline, transport controls, time display, empty clip lanes, and a side panel placeholder for track effects. Audio engine, import, effects, and export are intentionally not implemented yet.
+This repository currently contains the **v1 desktop shell**: a Tauri 2 + Rust backend with a React/TypeScript frontend. The UI is a mid-tone audio-editor shell with OmniMR branding: left media bin, edit toolbar, transport + hundredths timecode, stereo VU meters, 4-track timeline lanes, and a right effects panel placeholder. Audio engine, import, effects DSP, and export are intentionally not implemented yet.
 
 ## Stack
 
@@ -63,7 +63,7 @@ Artifacts land under `src-tauri/target/release/bundle/` (platform-specific insta
 ## Project layout
 
 ```text
-src/                 React UI (timeline, transport, effects panel)
+src/                 React UI (media bin, edit toolbar, timeline, VU, effects)
 src-tauri/           Tauri/Rust desktop host
 public/              Static assets (wordmark favicon)
 ```

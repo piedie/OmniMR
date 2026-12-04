@@ -6,7 +6,7 @@ type EffectsPanelProps = {
 
 const PLACEHOLDER_FX = [
   { id: "eq", label: "EQ", detail: "Tone shaping" },
-  { id: "comp", label: "Compression", detail: "Dynamics" },
+  { id: "comp", label: "Comp", detail: "Dynamics" },
   { id: "deesser", label: "De-esser", detail: "Sibilance" },
 ] as const;
 
@@ -16,9 +16,7 @@ export function EffectsPanel({ track }: EffectsPanelProps) {
       <header className="effects-panel__header">
         <h2 className="effects-panel__title">Effects</h2>
         <p className="effects-panel__subtitle">
-          {track
-            ? `${track.name} · ${track.channelMode}`
-            : "Select a track"}
+          {track ? `${track.name} · ${track.channelMode}` : "Select a track"}
         </p>
       </header>
 
@@ -40,7 +38,7 @@ export function EffectsPanel({ track }: EffectsPanelProps) {
       </ul>
 
       <p className="effects-panel__footnote">
-        Per-track FX panel placeholder — wiring comes with the audio engine.
+        Track FX placeholder — DSP arrives with the audio engine.
       </p>
     </aside>
   );

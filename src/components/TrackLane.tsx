@@ -17,20 +17,21 @@ export function TrackLane({ track, selected, onSelect }: TrackLaneProps) {
       aria-selected={selected}
     >
       <div className="track-lane__header">
-        <span className="track-lane__swatch" aria-hidden="true" />
+        <span className="track-lane__index" aria-hidden="true">
+          {track.name.replace("Track ", "")}
+        </span>
         <div className="track-lane__meta">
           <span className="track-lane__name">{track.name}</span>
           <span className="track-lane__mode">{track.channelMode}</span>
         </div>
-        <div className="track-lane__meters" aria-hidden="true">
-          <span />
-          {track.channelMode === "stereo" ? <span /> : null}
+        <div className="track-lane__buttons" aria-hidden="true">
+          <span className="track-lane__chip">M</span>
+          <span className="track-lane__chip">S</span>
         </div>
       </div>
       <div className="track-lane__canvas">
-        <div className="track-lane__empty">
-          Drop clips here later — empty lane ready for editing
-        </div>
+        <div className="track-lane__grid" aria-hidden="true" />
+        <div className="track-lane__empty">Empty lane — clips appear here after import</div>
       </div>
     </div>
   );
