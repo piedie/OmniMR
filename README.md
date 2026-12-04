@@ -69,12 +69,14 @@ public/              Static assets (wordmark favicon)
 
 | Feature | Status |
 |---------|--------|
-| Import WAV/AIFF/MP3/M4A (host decoder) | Working |
-| Drag media → track, waveforms | Working |
+| Import WAV/AIFF/MP3/M4A (host decoder) | Working (native dialog on Tauri; HTML fallback) |
+| Drag media → track, waveforms | Working (text/plain drag MIME for Mac/WKWebView) |
+| Drop files onto tracks / bin | Working |
 | Cut / split / move / delete / copy / paste | Working |
 | Per-clip gain + fade handles | Working |
 | Overlap crossfade via fades | Working (both clips audible in overlap) |
 | Mix playback + mute/solo/level/pan | Working |
+| Horizontal zoom (slider / Fit / 1m / Ctrl+wheel) | Working |
 | Master VU from analyser | Working |
 | Markers / punch-in / record arm | UI stub only |
 | Track EQ/comp/de-esser, export, project save | Not yet |

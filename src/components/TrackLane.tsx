@@ -3,6 +3,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   SyntheticEvent,
 } from "react";
+import { hasFileDrag, isMediaDrag, readMediaDragId } from "../audio/dragMime";
 import type { Clip, MediaItem, Track, TrackPatch } from "../types";
 import { ClipView } from "./ClipView";
 
@@ -24,6 +25,7 @@ type TrackLaneProps = {
   onFadeChange: (clipId: string, edge: "in" | "out", fadeMs: number) => void;
   onGainChange: (clipId: string, gainDb: number) => void;
   onDropMedia: (mediaId: string, startMs: number) => void;
+  onDropFiles: (files: File[], startMs: number) => void;
 };
 
 function formatGainDb(db: number): string {
@@ -37,6 +39,16 @@ function formatPan(pan: number): string {
   if (Math.abs(pan) < 0.02) return "C";
   if (pan < 0) return `L${Math.round(Math.abs(pan) * 100)}`;
   return `R${Math.round(pan * 100)}`;
+}
+
+function dropStartMs(
+  event: ReactDragEvent,
+  projectLengthMs: number,
+): number {
+  const canvas = event.currentTarget as HTMLElement;
+  const rect = canvas.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  return ratio * projectLengthMs;
 }
 
 export function TrackLane({
@@ -57,13 +69,14 @@ export function TrackLane({
   onFadeChange,
   onGainChange,
   onDropMedia,
+  onDropFiles,
 }: TrackLaneProps) {
   const stop = (event: SyntheticEvent) => {
     event.stopPropagation();
   };
 
   const onDragOver = (event: ReactDragEvent) => {
-    if (event.dataTransfer.types.includes("application/x-omnimr-media")) {
+    if (isMediaDrag(event.dataTransfer.types) || hasFileDrag(event.dataTransfer.types)) {
       event.preventDefault();
       event.dataTransfer.dropEffect = "copy";
     }
@@ -71,12 +84,18 @@ export function TrackLane({
 
   const onDrop = (event: ReactDragEvent) => {
     event.preventDefault();
-    const mediaId = event.dataTransfer.getData("application/x-omnimr-media");
-    if (!mediaId) return;
-    const canvas = event.currentTarget as HTMLElement;
-    const rect = canvas.getBoundingClientRect();
-    const ratio = Math.max(0, (event.clientX - rect.left) / rect.width);
-    onDropMedia(mediaId, ratio * projectLengthMs);
+    event.stopPropagation();
+    const startMs = dropStartMs(event, projectLengthMs);
+
+    if (hasFileDrag(event.dataTransfer.types) && event.dataTransfer.files?.length) {
+      onDropFiles(Array.from(event.dataTransfer.files), startMs);
+      return;
+    }
+
+    const mediaId = readMediaDragId(event.dataTransfer);
+    if (mediaId) {
+      onDropMedia(mediaId, startMs);
+    }
   };
 
   const onCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -196,7 +215,7 @@ export function TrackLane({
         <div className="track-lane__grid" aria-hidden="true" />
         {clips.length === 0 ? (
           <div className="track-lane__empty">
-            Drop media here — or Import in the bin, then drag onto a lane
+            Drop audio files or bin clips here
           </div>
         ) : (
           clips.map((clip) => (

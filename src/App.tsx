@@ -8,6 +8,7 @@ import {
 } from "./audio/editOps";
 import { importAudioFiles } from "./audio/importAudio";
 import { getMixer } from "./audio/mixer";
+import { pickAudioFilesNative } from "./audio/pickFiles";
 import { EditToolbar } from "./components/EditToolbar";
 import { EffectsPanel } from "./components/EffectsPanel";
 import { MediaBin } from "./components/MediaBin";
@@ -104,11 +105,14 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<EditToolId>("select");
   const [vuLeft, setVuLeft] = useState(0.05);
   const [vuRight, setVuRight] = useState(0.04);
+  const [horizontalZoom, setHorizontalZoom] = useState(1);
 
   const clipsRef = useRef(clips);
   const tracksRef = useRef(tracks);
+  const mediaItemsRef = useRef(mediaItems);
   clipsRef.current = clips;
   tracksRef.current = tracks;
+  mediaItemsRef.current = mediaItems;
 
   const projectLengthMs = useMemo(
     () => computeProjectLengthMs(clips),
@@ -201,7 +205,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport, selectedClipId, clipboard, currentMs, selectedTrackId, clips]);
 
-  const handleImport = async (files: FileList | File[]) => {
+  const handleImport = async (
+    files: FileList | File[],
+  ): Promise<MediaItem[]> => {
     setImporting(true);
     setImportError(null);
     try {
@@ -210,36 +216,80 @@ export default function App() {
       const { imported, errors } = await importAudioFiles(files, mixer.context);
       if (imported.length > 0) {
         setMediaItems((prev) => [...prev, ...imported]);
+        mediaItemsRef.current = [...mediaItemsRef.current, ...imported];
         setSelectedMediaId(imported[imported.length - 1]!.id);
       }
       if (errors.length > 0) {
         setImportError(errors.join("; "));
       }
+      return imported;
     } catch (err) {
       setImportError(err instanceof Error ? err.message : String(err));
+      return [];
     } finally {
       setImporting(false);
     }
   };
 
-  const placeMedia = (trackId: string, mediaId: string, startMs: number) => {
-    const media = mediaItems.find((m) => m.id === mediaId);
-    if (!media) return;
+  const handleImportClick = async () => {
+    const native = await pickAudioFilesNative();
+    if (native === null) {
+      // Browser / plugins unavailable — MediaBin "Files" uses the HTML input.
+      const input = document.querySelector(
+        '.media-bin input[type="file"]',
+      ) as HTMLInputElement | null;
+      input?.click();
+      return;
+    }
+    if (native.length > 0) {
+      await handleImport(native);
+    }
+  };
+
+  const placeMediaItem = (
+    trackId: string,
+    media: MediaItem,
+    startMs: number,
+  ) => {
     const clip: Clip = {
       id: nextClipId(),
-      mediaId,
+      mediaId: media.id,
       trackId,
       name: media.name,
       startMs: Math.max(0, startMs),
       offsetMs: 0,
       durationMs: media.durationMs,
       gainDb: 0,
-      fadeInMs: 0,
-      fadeOutMs: 0,
+      fadeInMs: Math.min(20, media.durationMs / 10),
+      fadeOutMs: Math.min(20, media.durationMs / 10),
     };
     setClips((prev) => [...prev, clip]);
     setSelectedClipId(clip.id);
     setSelectedTrackId(trackId);
+  };
+
+  const placeMedia = (trackId: string, mediaId: string, startMs: number) => {
+    const media = mediaItemsRef.current.find((m) => m.id === mediaId);
+    if (!media) {
+      setImportError(
+        "Could not place clip — media id missing. Try Import again, then drag from the bin.",
+      );
+      return;
+    }
+    placeMediaItem(trackId, media, startMs);
+  };
+
+  const handleDropFiles = async (
+    trackId: string,
+    files: File[],
+    startMs: number,
+  ) => {
+    const imported = await handleImport(files);
+    let offset = 0;
+    for (const item of imported) {
+      placeMediaItem(trackId, item, startMs + offset);
+      offset += Math.min(250, item.durationMs * 0.05);
+    }
   };
 
   const handlePlay = async () => {
@@ -393,6 +443,8 @@ export default function App() {
         <TransportBar
           state={transport}
           currentMs={currentMs}
+          horizontalZoom={horizontalZoom}
+          projectLengthMs={projectLengthMs}
           onPlay={() => {
             void handlePlay();
           }}
@@ -401,6 +453,7 @@ export default function App() {
           }}
           onStop={handleStop}
           onToStart={handleToStart}
+          onHorizontalZoomChange={setHorizontalZoom}
         />
       </header>
 
@@ -421,6 +474,9 @@ export default function App() {
           onImportFiles={(files) => {
             void handleImport(files);
           }}
+          onImportClick={() => {
+            void handleImportClick();
+          }}
           onSelectMedia={setSelectedMediaId}
         />
         <Timeline
@@ -431,6 +487,7 @@ export default function App() {
           selectedClipId={selectedClipId}
           playheadMs={currentMs}
           projectLengthMs={projectLengthMs}
+          horizontalZoom={horizontalZoom}
           tool={toolMode}
           onSelectTrack={(id) => {
             setSelectedTrackId(id);
@@ -452,8 +509,12 @@ export default function App() {
           }
           onGainChange={(id, gainDb) => patchClip(id, { gainDb })}
           onDropMedia={placeMedia}
+          onDropFiles={(trackId, files, startMs) => {
+            void handleDropFiles(trackId, files, startMs);
+          }}
           onAddTrack={handleAddTrack}
           onSeek={handleSeek}
+          onHorizontalZoomChange={setHorizontalZoom}
         />
         <aside className="right-rail" aria-label="Effects and meters">
           <EffectsPanel track={selectedTrack} />

@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, type DragEvent as ReactDragEvent } from "react";
+import { setMediaDragData } from "../audio/dragMime";
 import type { MediaItem } from "../types";
 
 type MediaBinProps = {
@@ -6,6 +7,7 @@ type MediaBinProps = {
   selectedMediaId: string | null;
   importing: boolean;
   onImportFiles: (files: FileList | File[]) => void;
+  onImportClick: () => void;
   onSelectMedia: (id: string) => void;
 };
 
@@ -14,20 +16,38 @@ export function MediaBin({
   selectedMediaId,
   importing,
   onImportFiles,
+  onImportClick,
   onSelectMedia,
 }: MediaBinProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const isEmpty = items.length === 0;
-
-  const openPicker = () => inputRef.current?.click();
 
   const onFiles = (files: FileList | null) => {
     // Copy immediately — clearing the input empties a live FileList.
     if (files && files.length > 0) onImportFiles(Array.from(files));
   };
 
+  const acceptDrop = (event: ReactDragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleFileDrop = (event: ReactDragEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer.files?.length) {
+      onImportFiles(Array.from(event.dataTransfer.files));
+    }
+  };
+
   return (
-    <aside className="media-bin" aria-label="Media browser">
+    <aside
+      className="media-bin"
+      aria-label="Media browser"
+      onDragOver={acceptDrop}
+      onDrop={handleFileDrop}
+    >
       <header className="media-bin__header">
         <h2 className="media-bin__title">Media</h2>
         <p className="media-bin__subtitle">Project bin</p>
@@ -37,7 +57,7 @@ export function MediaBin({
         <button
           type="button"
           className="media-bin__action"
-          onClick={openPicker}
+          onClick={onImportClick}
           disabled={importing}
           title="Import WAV / AIFF / MP3 / M4A"
         >
@@ -46,16 +66,16 @@ export function MediaBin({
         <button
           type="button"
           className="media-bin__action"
-          onClick={openPicker}
+          onClick={() => inputRef.current?.click()}
           disabled={importing}
-          title="Choose audio files"
+          title="Choose audio files (browser picker)"
         >
           Files
         </button>
         <input
           ref={inputRef}
           type="file"
-          accept="audio/*,.wav,.aiff,.aif,.mp3,.m4a,.aac,.ogg,.flac"
+          accept="audio/*,.wav,.aiff,.aif,.mp3,.m4a,.aac,.ogg,.flac,audio/mpeg"
           multiple
           hidden
           onChange={(event) => {
@@ -74,11 +94,7 @@ export function MediaBin({
               title={`${item.name} — drag onto a track`}
               draggable
               onDragStart={(event) => {
-                event.dataTransfer.setData(
-                  "application/x-omnimr-media",
-                  item.id,
-                );
-                event.dataTransfer.effectAllowed = "copy";
+                setMediaDragData(event.dataTransfer, item.id);
               }}
               onClick={() => onSelectMedia(item.id)}
             >
@@ -101,32 +117,19 @@ export function MediaBin({
         </ul>
       ) : null}
 
-      <div
-        className="media-bin__empty"
-        role="status"
-        onDragOver={(event) => {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (event.dataTransfer.files?.length) {
-            onImportFiles(Array.from(event.dataTransfer.files));
-          }
-        }}
-      >
+      <div className="media-bin__empty" role="status">
         <p className="media-bin__empty-title">
           {isEmpty ? "No media yet" : "Drop / import more"}
         </p>
         <p className="media-bin__empty-copy">
           {isEmpty
-            ? "Import WAV, AIFF, MP3, or M4A, then drag onto a track."
+            ? "Import or drop WAV, AIFF, MP3, or M4A, then drag onto a track — or drop files straight onto a lane."
             : "Drop more files here, or drag clips from the list onto the timeline."}
         </p>
       </div>
 
       <p className="media-bin__footnote">
-        Formats: WAV / AIFF / MP3 / M4A (as the host decoder supports).
+        Formats: WAV / AIFF / MP3 / M4A. Drop files on the bin or any track.
       </p>
     </aside>
   );

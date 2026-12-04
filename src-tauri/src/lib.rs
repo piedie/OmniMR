@@ -59,6 +59,8 @@ fn audio_compute_peaks(samples: Vec<f32>, channels: usize, peak_count: usize) ->
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             get_audio_engine_info,
             audio_db_to_gain,
