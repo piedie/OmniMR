@@ -2,24 +2,30 @@ import type { EditToolId } from "../types";
 
 type EditToolbarProps = {
   activeTool: EditToolId;
+  canEditSelection: boolean;
+  canPaste: boolean;
   onSelectTool: (tool: EditToolId) => void;
+  onCut: () => void;
+  onSplit: () => void;
+  onCopy: () => void;
+  onPaste: () => void;
+  onDelete: () => void;
 };
 
 type ToolDef = {
   id: EditToolId;
   label: string;
   group: "mode" | "edit";
-  enabled: boolean;
 };
 
 const TOOLS: ToolDef[] = [
-  { id: "select", label: "Select", group: "mode", enabled: true },
-  { id: "razor", label: "Razor", group: "mode", enabled: true },
-  { id: "cut", label: "Cut", group: "edit", enabled: false },
-  { id: "split", label: "Split", group: "edit", enabled: false },
-  { id: "copy", label: "Copy", group: "edit", enabled: false },
-  { id: "paste", label: "Paste", group: "edit", enabled: false },
-  { id: "delete", label: "Delete", group: "edit", enabled: false },
+  { id: "select", label: "Select", group: "mode" },
+  { id: "razor", label: "Razor", group: "mode" },
+  { id: "cut", label: "Cut", group: "edit" },
+  { id: "split", label: "Split", group: "edit" },
+  { id: "copy", label: "Copy", group: "edit" },
+  { id: "paste", label: "Paste", group: "edit" },
+  { id: "delete", label: "Delete", group: "edit" },
 ];
 
 function ToolIcon({ id }: { id: EditToolId }) {
@@ -81,9 +87,49 @@ function ToolIcon({ id }: { id: EditToolId }) {
   }
 }
 
-export function EditToolbar({ activeTool, onSelectTool }: EditToolbarProps) {
+export function EditToolbar({
+  activeTool,
+  canEditSelection,
+  canPaste,
+  onSelectTool,
+  onCut,
+  onSplit,
+  onCopy,
+  onPaste,
+  onDelete,
+}: EditToolbarProps) {
   const modes = TOOLS.filter((t) => t.group === "mode");
   const edits = TOOLS.filter((t) => t.group === "edit");
+
+  const enabled = (id: EditToolId): boolean => {
+    if (id === "select" || id === "razor" || id === "split") return true;
+    if (id === "paste") return canPaste;
+    return canEditSelection;
+  };
+
+  const run = (id: EditToolId) => {
+    switch (id) {
+      case "select":
+      case "razor":
+        onSelectTool(id);
+        break;
+      case "cut":
+        onCut();
+        break;
+      case "split":
+        onSplit();
+        break;
+      case "copy":
+        onCopy();
+        break;
+      case "paste":
+        onPaste();
+        break;
+      case "delete":
+        onDelete();
+        break;
+    }
+  };
 
   return (
     <div className="edit-toolbar" role="toolbar" aria-label="Edit tools">
@@ -97,7 +143,7 @@ export function EditToolbar({ activeTool, onSelectTool }: EditToolbarProps) {
             aria-label={tool.label}
             title={tool.label}
             aria-pressed={activeTool === tool.id}
-            onClick={() => onSelectTool(tool.id)}
+            onClick={() => run(tool.id)}
           >
             <ToolIcon id={tool.id} />
             <span className="edit-toolbar__btn-text">{tool.label}</span>
@@ -112,11 +158,9 @@ export function EditToolbar({ activeTool, onSelectTool }: EditToolbarProps) {
             type="button"
             className="edit-toolbar__btn"
             aria-label={tool.label}
-            title={`${tool.label} (coming soon)`}
-            disabled={!tool.enabled}
-            onClick={() => {
-              /* placeholder — clip editing not wired yet */
-            }}
+            title={tool.label}
+            disabled={!enabled(tool.id)}
+            onClick={() => run(tool.id)}
           >
             <ToolIcon id={tool.id} />
             <span className="edit-toolbar__btn-text">{tool.label}</span>
